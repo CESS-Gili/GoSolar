@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NaIrrigate — v6 P2P Energi (Slide Nav & Interactive)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#EF9C33; --gold:#9C7400; --brown:#5D4700; --beige:#E6DDCF; --bg:#fbf8f4;
+  --card-radius:14px; --maxw:1280px;
+  --muted:#6b5b3b;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Poppins',sans-serif;background:linear-gradient(180deg,var(--beige),#fff);color:var(--brown)}
+.wrap{max-width:var(--maxw);margin:14px auto;padding:14px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--orange),var(--gold));display:flex;align-items:center;justify-content:center;color:white;font-weight:800}
+h1{margin:0;font-size:20px}
+.lead{margin:0;color:var(--muted);font-size:13px}
+
+/* sliding nav */
+.navwrap{margin-top:14px;overflow-x:auto;padding-bottom:8px}
+.tabs{display:flex;gap:12px;padding:6px 8px}
+.tab{flex:0 0 auto;padding:10px 18px;border-radius:999px;background:transparent;border:1px solid rgba(93,71,0,0.06);cursor:pointer;font-weight:700;color:var(--brown);white-space:nowrap}
+.tab.active{background:linear-gradient(90deg,var(--orange),var(--gold));color:white;box-shadow:0 8px 20px rgba(156,116,0,0.12);transform:translateY(-2px)}
+
+/* layout */
+main{margin-top:18px}
+.grid{display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
+.left{display:grid;gap:18px}
+.card{background:white;border-radius:var(--card-radius);padding:14px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}
+.card h3{margin:0;color:var(--brown);font-size:15px}
+.muted{color:var(--muted);font-size:13px}
+
+/* petak bars */
+.petak-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.petak{padding:12px;border-radius:12px;background:linear-gradient(180deg,#fff,#fbfbfb);border:1px solid rgba(93,71,0,0.04);display:flex;flex-direction:column;gap:10px}
+.petak .title{font-weight:800}
+.bar-wrap{background:#f2f2f2;border-radius:999px;height:18px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:999px;transition:width 600ms ease,background 600ms ease}
+.bar-label{position:absolute;right:8px;top:0;bottom:0;display:flex;align-items:center;font-weight:700;color:#fff;padding-left:8px}
+
+/* actions */
+.actions{display:flex;gap:8px}
+button.primary{background:var(--orange);border:none;color:white;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700}
+button.ghost{background:transparent;border:1px solid #ddd;padding:8px;border-radius:8px;cursor:pointer}
+
+/* charts */
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+canvas{width:100% !important;height:260px !important}
+
+/* sidebar */
+.sidebar{display:flex;flex-direction:column;gap:12px}
+.stat{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfbfb);border:1px solid rgba(93,71,0,0.04)}
+.stat .label{font-size:13px;color:#666}
+.stat .value{font-weight:800;font-size:18px;color:var(--brown)}
+
+/* modal */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.35);z-index:2000}
+.modal .box{background:white;padding:16px;border-radius:12px;width:360px;max-width:95%}
+.modal h4{margin:0 0 8px 0;color:var(--brown)}
+
+/* trade log */
+.log{max-height:220px;overflow:auto;padding:8px;border-radius:8px;border:1px solid #f2f2f2;background:#fff}
+
+/* responsive */
+@media (max-width:980px){.grid{grid-template-columns:1fr} .charts{grid-template-columns:1fr} .sidebar{order:2} .petak-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.petak-grid{grid-template-columns:1fr} canvas{height:200px !important}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="brand"><div class="logo">Na</div><div><h1>NaIrrigate Realtime</h1><div class="lead">Monitoring · P2P Energi · demo</div></div></div>
+      <div style="display:flex;gap:10px;align-items:center"><div style="font-size:13px;color:var(--muted)">API URL:</div><input id="apiUrlTop" type="text" style="padding:8px;border-radius:8px;border:1px solid #ded6c7;width:320px" value="https://example.com/api/data" /></div>
+    </div>
+
+    <div class="navwrap">
+      <div class="tabs" id="tabs">
+        <div class="tab active" data-section="monitor">Monitoring</div>
+        <div class="tab" data-section="soil">Grafik Tanah</div>
+        <div class="tab" data-section="energy">Energi & Air</div>
+        <div class="tab" data-section="petak">Petak & Penggunaan</div>
+        <div class="tab" data-section="economy">Ekonomi</div>
+        <div class="tab" data-section="p2p">Kelebihan / Kekurangan Energi</div>
+      </div>
+    </div>
+
+    <main>
+      <div class="grid" style="margin-top:18px">
+        <div class="left">
+          <section id="monitor" class="section show" style="display:block">
+            <div class="card"><h3>Ringkasan Sistem</h3>
+              <div style="display:flex;gap:12px;margin-top:12px">
+                <div style="flex:1">
+                  <div class="petak" style="padding:14px">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <div><strong>PLTS Komunal</strong><div class="muted">Power output & estimasi surplus</div></div>
+                      <div style="text-align:right"><div style="font-weight:800;font-size:20px" id="powerNow">-- kWp</div><div class="muted" id="surplusNow">-- kWh</div></div>
+                    </div>
+                    <div style="margin-top:12px" class="bar-wrap"><div id="powerBar" class="bar-fill" style="width:40%;background:linear-gradient(90deg,var(--gold),var(--brown))"></div></div>
+                  </div>
+                </div>
+                <aside style="width:320px">
+                  <div class="card"><h3>Status Sistem</h3><div style="margin-top:8px"><div class="status-badge" id="statusBadge" style="background:#e8f5e9;color:#2e7d32;padding:8px 12px;border-radius:999px;display:inline-block">Normal</div></div><div style="margin-top:8px;color:#666">Terakhir update: <span id="lastSeen">--</span></div></div>
+                </aside>
+              </div>
+            </div>
+            <div class="card" style="margin-top:12px">
+              <h3>Grafik Surplus Energi (Realtime)</h3>
+              <div class="charts">
+                <div class="chart-card card"><canvas id="surplusChart"></canvas></div>
+                <div class="chart-card card"><canvas id="petakChart"></canvas></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="soil" class="section" style="display:none">
+            <div class="card"><h3>Kualitas Tanah</h3><p class="muted">Grafik interaktif: kelembaban, pH, suhu, EC (dummy realtime)</p>
+              <div class="charts" style="margin-top:12px">
+                <div class="chart-card card"><h3 style="font-size:14px">Kelembaban (%)</h3><canvas id="moistChart"></canvas></div>
+                <div class="chart-card card"><h3 style="font-size:14px">pH Tanah</h3><canvas id="phChart"></canvas></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="energy" class="section" style="display:none">
+            <div class="card"><h3>Energi & Air</h3>
+              <div class="charts" style="margin-top:12px">
+                <div class="chart-card card"><h3 style="font-size:14px">Energi PLTS (Wh)</h3><canvas id="energyChart"></canvas></div>
+                <div class="chart-card card"><h3 style="font-size:14px">Volume Air (L)</h3><canvas id="waterChart"></canvas></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="petak" class="section" style="display:none">
+            <div class="card"><h3>Petak & Penggunaan</h3>
+              <div class="petak-grid" style="margin-top:12px" id="petakGrid"></div>
+            </div>
+          </section>
+
+          <section id="economy" class="section" style="display:none">
+            <div class="card"><h3>Ekonomi</h3><p class="muted">Form ROI & TCO seperti versi sebelumnya (tidak diubah di demo ini).</p></div>
+          </section>
+
+          <section id="p2p" class="section" style="display:none">
+            <div class="card">
+              <h3>Kelebihan & Kekurangan Energi — P2P</h3>
+              <p class="muted">6 petak: A–F. Warna hijau = surplus, merah = defisit. Klik Jual/Beli untuk melakukan simulasi transaksi antar petak.</p>
+              <div class="petak-grid" id="p2pGrid" style="margin-top:12px"></div>
+
+              <div style="margin-top:14px">
+                <h4 style="margin:0 0 8px 0">Riwayat Transaksi</h4>
+                <div id="tradeHistory" class="log">Belum ada transaksi.</div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="sidebar">
+          <div class="card">
+            <h3>Ringkasan Sekarang</h3>
+            <div style="display:grid;gap:8px;margin-top:8px">
+              <div class="stat"><div class="label">Kelembaban rata-rata</div><div class="value" id="avgMoist">-- %</div></div>
+              <div class="stat"><div class="label">pH rata-rata</div><div class="value" id="avgPh">--</div></div>
+              <div class="stat"><div class="label">Energi (saat ini)</div><div class="value" id="nowEnergy">-- Wh</div></div>
+              <div class="stat"><div class="label">Volume air hari ini</div><div class="value" id="todayWater">-- L</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Pengaturan</h3>
+            <div style="display:grid;gap:8px;margin-top:8px">
+              <label>API URL</label><input id="apiUrl" value="https://example.com/api/data" />
+              <label>Interval update (detik)</label><input id="intervalInput" type="number" min="2" value="4" />
+              <div style="display:flex;gap:8px"><button id="applyBtn" class="primary">Apply</button><button id="refreshBtn" class="ghost">Refresh</button></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- modal -->
+  <div class="modal" id="tradeModal"><div class="box"><h4 id="modalTitle">Konfirmasi Transaksi</h4>
+    <div id="modalBody"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="modalCancel" class="ghost">Batal</button>
+      <button id="modalConfirm" class="primary">Konfirmasi</button>
+    </div>
+  </div></div>
+
+<script>
+/* ===== Charts setup ===== */
+function createLine(el, label, color){
+  return new Chart(el, {
+    type:'line',
+    data:{ labels:[], datasets:[{ label, data:[], borderColor:color, backgroundColor:color+'33', tension:0.35, pointRadius:0, borderWidth:2.5 }]},
+    options:{ animation:false, responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{display:false}, y:{beginAtZero:true} } }
+  });
+}
+function createBar(el, labels, color){
+  return new Chart(el,{type:'bar',data:{labels, datasets:[{label:'kWh', data:labels.map(()=>0), backgroundColor:color}]}, options:{animation:false, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}});
+}
+
+/* Surplus line and petak bar */
+const surplusChart = createLine(document.getElementById('surplusChart'), 'Surplus (kWh)', '#9C7440');
+const petakChart = createBar(document.getElementById('petakChart'), ['A','B','C','D','E','F'], '#7a5a2a');
+
+/* other charts */
+const moistChart = createLine(document.getElementById('moistChart'),'Kelembaban','#43a047');
+const phChart = createLine(document.getElementById('phChart'),'pH','#8e24aa');
+const energyChart = createLine(document.getElementById('energyChart'),'Energi','#fbc02d');
+const waterChart = createLine(document.getElementById('waterChart'),'Air','#0288d1');
+
+/* ===== State: petak energies (kWh surplus positive, negative deficit) ===== */
+const petaks = ['A','B','C','D','E','F'];
+let petakState = {}; // {A: 2.5, B: -1.2, ...}
+function initPetaks(){
+  petaks.forEach(p => {
+    // random between -3 and +6
+    petakState[p] = +(Math.random()*9 - 3).toFixed(2);
+  });
+}
+initPetaks();
+
+/* render petak grid for p2p tab and petak tab */
+function renderPetakGrids(){
+  const grid = document.getElementById('p2pGrid'); grid.innerHTML='';
+  const mainGrid = document.getElementById('petakGrid'); if(mainGrid) mainGrid.innerHTML='';
+  petaks.forEach(p=>{
+    const val = petakState[p];
+    const isSurplus = val > 0;
+    const pct = Math.min(100, Math.abs(val)/10*100);
+    const color = isSurplus ? 'linear-gradient(90deg,#7dd36b,#3aa63f)' : 'linear-gradient(90deg,#f26b6b,#d64545)';
+    // P2P card
+    const el = document.createElement('div'); el.className='petak';
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><div class="title">Petak ${p}</div><div class="muted">Pemilik: —</div></div><div style="text-align:right"><div style="font-weight:800">${val} kWh</div><div class="muted">${isSurplus ? 'Surplus' : 'Defisit'}</div></div></div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${color}" id="bar_${p}"><div class="bar-label">${val>0?('+'+val+' kWh'):(''+val+' kWh')}</div></div></div>
+      <div class="actions"><button class="primary" data-action="sell" data-petak="${p}" ${isSurplus? '' : 'disabled'}>Jual</button><button class="primary" data-action="buy" data-petak="${p}" style="background:#9C7400" ${isSurplus? 'disabled' : ''}>Beli</button></div>`;
+    grid.appendChild(el);
+    // small petak summary for petak tab
+    if(mainGrid){
+      const me = document.createElement('div'); me.className='petak';
+      me.innerHTML = `<div class="title">Petak ${p}</div><div class="muted" style="margin-top:6px">${Math.abs(val)} kWh ${isSurplus? 'surplus':'defisit'}</div>`;
+      mainGrid.appendChild(me);
+    }
+  });
+
+  // attach handlers
+  document.querySelectorAll('.actions button').forEach(btn=>{
+    btn.onclick = (e)=>{
+      const act = btn.dataset.action;
+      const from = btn.dataset.petak;
+      // choose target
+      const toOptions = petaks.filter(x=>x!==from);
+      const defaultTo = toOptions[0];
+      openTradeModal(from, defaultTo, act);
+    };
+  });
+}
+
+/* modal */
+function openTradeModal(from, to, action){
+  const modal = document.getElementById('tradeModal');
+  document.getElementById('modalTitle').textContent = (action==='sell' ? 'Jual Energi' : 'Beli Energi') + ' — Petak ' + from;
+  document.getElementById('modalBody').innerHTML = `
+    <div style="display:flex;gap:8px;flex-direction:column">
+      <div>Pengirim: <strong>${from}</strong></div>
+      <div>Pilih Penerima: <select id="modalTo">${petaks.filter(p=>p!==from).map(p=>`<option value="${p}" ${p===to? 'selected':''}>${p}</option>`).join('')}</select></div>
+      <div>Jumlah (kWh): <input id="modalAmt" type="number" min="0.1" step="0.1" value="1.0" style="width:120px" /></div>
+      <div class="muted" style="font-size:13px">Catatan: ini simulasi demo — tidak terhubung ke server.</div>
+    </div>
+  `;
+  modal.style.display='flex';
+  modal.dataset.from = from;
+  modal.dataset.action = action;
+}
+document.getElementById('modalCancel').onclick = ()=>{ document.getElementById('tradeModal').style.display='none'; };
+document.getElementById('modalConfirm').onclick = ()=>{
+  const modal = document.getElementById('tradeModal');
+  const from = modal.dataset.from;
+  const action = modal.dataset.action;
+  const to = document.getElementById('modalTo').value;
+  const amt = Number(document.getElementById('modalAmt').value) || 0;
+  if(!amt || amt<=0){ alert('Masukkan jumlah > 0'); return; }
+  // simulate transaction:
+  if(action === 'sell'){
+    // deduct from sender, add to receiver
+    petakState[from] = +(petakState[from] - amt).toFixed(2);
+    petakState[to] = +(petakState[to] + amt).toFixed(2);
+    appendTradeHistory(`${new Date().toLocaleString()}: Petak ${from} menjual ${amt} kWh ke Petak ${to}`);
+  } else {
+    // buy: deduct from seller (to), add to buyer (from)
+    petakState[to] = +(petakState[to] - amt).toFixed(2);
+    petakState[from] = +(petakState[from] + amt).toFixed(2);
+    appendTradeHistory(`${new Date().toLocaleString()}: Petak ${from} membeli ${amt} kWh dari Petak ${to}`);
+  }
+  document.getElementById('tradeModal').style.display='none';
+  renderPetakGrids();
+  updateChartsFromState();
+};
+
+/* trade history append */
+function appendTradeHistory(text){
+  const h = document.getElementById('tradeHistory');
+  const p = document.createElement('div');
+  p.textContent = text;
+  if(h.textContent.trim() === 'Belum ada transaksi.') h.innerHTML = '';
+  h.prepend(p);
+}
+
+/* charts update from state */
+function updateChartsFromState(){
+  // petakChart bar values = current surplus values (abs for positive, negative as 0)
+  petakChart.data.datasets[0].data = petaks.map(p => Math.max(0, +(petakState[p] || 0)));
+  petakChart.update('none');
+
+  // push total surplus to surplusChart
+  const total = petaks.reduce((s,p)=>s + (petakState[p]||0), 0);
+  if(surplusChart.data.labels.length >= 40){
+    surplusChart.data.labels.shift(); surplusChart.data.datasets[0].data.shift();
+  }
+  surplusChart.data.labels.push(new Date().toLocaleTimeString());
+  surplusChart.data.datasets[0].data.push(+total.toFixed(2));
+  surplusChart.update('none');
+
+  // update small UI
+  document.getElementById('powerNow').textContent = (Math.round((Math.max(0,total)+1)*100)/100) + ' kWp';
+  document.getElementById('surplusNow').textContent = total.toFixed(2) + ' kWh';
+  document.getElementById('lastSeen').textContent = new Date().toLocaleString();
+}
+
+/* periodic dummy updates to simulate realtime sensors */
+function tick(){
+  // randomly nudge petak values
+  petaks.forEach(p=>{
+    const change = (Math.random()*1.2 - 0.6);
+    petakState[p] = +(petakState[p] + change).toFixed(2);
+    // clamp between -8 and +12
+    petakState[p] = Math.max(-8, Math.min(12, petakState[p]));
+  });
+  renderPetakGrids();
+  updateChartsFromState();
+
+  // push dummy soil/energy charts
+  pushToChartRandom(moistChart, 40, 70);
+  pushToChartRandom(phChart, 5.5, 7);
+  pushToChartRandom(energyChart, 10, 300);
+  pushToChartRandom(waterChart, 20, 500);
+}
+
+/* helper to push random into charts */
+function pushToChartRandom(chart, min, max){
+  if(chart.data.labels.length >= 60){ chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+  chart.data.labels.push(new Date().toLocaleTimeString());
+  chart.data.datasets[0].data.push( +(Math.random()*(max-min) + min).toFixed(2) );
+  chart.update('none');
+}
+
+/* start cycle */
+let interval = Math.max(2000, Number(document.getElementById('intervalInput').value) * 1000);
+let timer = setInterval(tick, interval);
+tick();
+
+/* controls */
+document.getElementById('applyBtn').addEventListener('click', ()=>{
+  clearInterval(timer);
+  interval = Math.max(2000, Number(document.getElementById('intervalInput').value) * 1000);
+  timer = setInterval(tick, interval);
+  document.getElementById('apiUrlTop').value = document.getElementById('apiUrl').value;
+});
+
+/* refresh */
+document.getElementById('refreshBtn').addEventListener('click', ()=>{ tick(); });
+
+/* tab switching */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    const sec = t.dataset.section;
+    document.querySelectorAll('.section').forEach(s=>{ s.style.display='none'; });
+    document.getElementById(sec).style.display='block';
+    // small chart resize
+    [surplusChart, petakChart, moistChart, phChart, energyChart, waterChart].forEach(ch=>{ try{ ch.resize(); ch.update(); }catch(e){} });
+  });
+});
+
+/* initial render */
+renderPetakGrids();
+updateChartsFromState();
+
+</script>
+</body>
+</html>
